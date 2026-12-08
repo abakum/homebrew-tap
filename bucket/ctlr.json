@@ -14,6 +14,26 @@
     }
   },
   "bin": "ctlr.exe",
+  "post_install": [
+    "if (!$global) {",
+    "    try {",
+    "        & \"$dir\\ctlr.exe\" install --non-interactive",
+    "        if ($LASTEXITCODE -ne 0) { throw \"ctlr exited with code $LASTEXITCODE\" }",
+    "    } catch {",
+    "        Write-Warning \"Could not configure ctlr autostart: $_. Run ctlr install under the same desktop account, from an elevated terminal if needed.\"",
+    "    }",
+    "}"
+  ],
+  "pre_uninstall": [
+    "if (!$global) {",
+    "    try {",
+    "        & \"$dir\\ctlr.exe\" uninstall --non-interactive",
+    "        if ($LASTEXITCODE -ne 0) { throw \"ctlr exited with code $LASTEXITCODE\" }",
+    "    } catch {",
+    "        throw \"Could not remove ctlr autostart: $_. Run ctlr uninstall under the same desktop account, from an elevated terminal if needed, then retry.\"",
+    "    }",
+    "}"
+  ],
   "checkver": {
     "github": "https://github.com/abakum/ctlr",
     "regex": "/releases/tag/v([\\d.]+)-lw"
