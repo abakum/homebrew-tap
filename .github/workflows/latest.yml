@@ -267,11 +267,86 @@ jobs:
             puts "Winget locale manifest updated to v#{new_version}"
           RUBY
 
-      # Step 8: Commit, tag and push changes DIRECTLY TO MAIN (clean tag, detailed commit)
+      - name: Update ctlr Homebrew formulas and Scoop manifest
+        id: update_ctlr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_UPDATE: ${{ inputs.force_publish }}
+        run: |
+          release=$(gh api repos/abakum/ctlr/releases/latest)
+          tag=$(jq -er '.tag_name' <<< "$release")
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-lw$ ]]; then
+            echo "Unexpected ctlr release tag: $tag" >&2
+            exit 1
+          fi
+          export CTLR_VERSION="${BASH_REMATCH[1]}"
+          if [[ "$FORCE_UPDATE" != true ]] &&
+             grep -Fxq "  version \"$CTLR_VERSION\"" Formula/ctlr.rb &&
+             grep -Fxq "  version \"$CTLR_VERSION\"" Formula/go-ctlr.rb &&
+             jq -e --arg version "$CTLR_VERSION" '.version == $version' bucket/ctlr.json > /dev/null; then
+            echo "All ctlr recipes are already at $tag"
+            exit 0
+          fi
+
+          asset_sha() {
+            jq -er --arg name "ctlr-$CTLR_VERSION-$1" '
+              .assets[] | select(.name == $name) | .digest // empty
+              | select(test("^sha256:[a-f0-9]{64}$")) | ltrimstr("sha256:")
+            ' <<< "$release"
+          }
+          MAC_ARM_SHA=$(asset_sha macos-arm64.tar.gz)
+          MAC_INTEL_SHA=$(asset_sha macos-amd64.tar.gz)
+          LINUX_SHA=$(asset_sha linux-amd64.tar.gz)
+          WINDOWS_AMD64_SHA=$(asset_sha windows-amd64.zip)
+          WINDOWS_386_SHA=$(asset_sha windows-386.zip)
+          SOURCE_URL="https://github.com/abakum/ctlr/archive/refs/tags/$tag.tar.gz"
+          SOURCE_SHA=$(curl --fail --silent --show-error --location --retry 3 "$SOURCE_URL" | sha256sum | cut -d' ' -f1)
+          export MAC_ARM_SHA MAC_INTEL_SHA LINUX_SHA SOURCE_URL SOURCE_SHA
+          export WINDOWS_AMD64_SHA WINDOWS_386_SHA
+
+          ruby <<-'RUBY'
+            require "json"
+
+            version = ENV.fetch("CTLR_VERSION")
+            binary = File.read("Formula/ctlr.rb")
+            source = File.read("Formula/go-ctlr.rb")
+            scoop = JSON.parse(File.read("bucket/ctlr.json"))
+
+            [binary, source].each do |formula|
+              abort "Missing ctlr version field" unless formula.sub!(/^  version "[\d.]+"$/, %(  version "#{version}"))
+            end
+
+            { "macos-arm64" => "MAC_ARM_SHA", "macos-amd64" => "MAC_INTEL_SHA", "linux-amd64" => "LINUX_SHA" }.each do |platform, key|
+              pattern = /(-#{platform}\.tar\.gz"\n\s+sha256 ")[a-f0-9]{64}("$)/
+              abort "Missing ctlr checksum for #{platform}" unless binary.sub!(pattern) { "#{$1}#{ENV.fetch(key)}#{$2}" }
+            end
+
+            abort "Missing go-ctlr archive URL" unless source.sub!(/^  url ".*"$/, %(  url "#{ENV.fetch('SOURCE_URL')}"))
+            abort "Missing go-ctlr checksum" unless source.sub!(/^  sha256 "[a-f0-9]{64}"$/, %(  sha256 "#{ENV.fetch('SOURCE_SHA')}"))
+
+            scoop["version"] = version
+            { "64bit" => "WINDOWS_AMD64_SHA", "32bit" => "WINDOWS_386_SHA" }.each do |arch, key|
+              entry = scoop.fetch("architecture").fetch(arch)
+              entry["url"] = scoop.fetch("autoupdate").fetch("architecture").fetch(arch).fetch("url").gsub("$version", version)
+              entry["hash"] = ENV.fetch(key)
+            end
+
+            File.write("Formula/ctlr.rb", binary)
+            File.write("Formula/go-ctlr.rb", source)
+            File.write("bucket/ctlr.json", JSON.pretty_generate(scoop) + "\n")
+          RUBY
+
+          if ! git diff --quiet -- Formula/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json; then
+            echo "VERSION=$CTLR_VERSION" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Step 8: Commit and push changes directly to main; tag Crocson updates only.
       - name: Commit, tag and push changes to main
-        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_FORMULA == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true'
+        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_FORMULA == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true' || steps.update_ctlr.outputs.VERSION != ''
         env:
           TAG_NAME: "v${{ steps.extract_data.outputs.LATEST_VERSION }}"
+          CTLR_VERSION: ${{ steps.update_ctlr.outputs.VERSION }}
         run: |
           # Configure git identity for the action
           git config --local user.name "github-actions[bot]"
@@ -296,10 +371,12 @@ jobs:
             FILES_ADDED=true
           fi
           
-          # Exit if no files were updated
-          if [[ "$FILES_ADDED" == "false" ]]; then
-            echo "No files to update"
-            exit 0
+          CROCSON_CHANGED=false
+          if [[ "$FILES_ADDED" == "true" ]] && ! git diff --cached --quiet; then
+            CROCSON_CHANGED=true
+          fi
+          if [[ -n "$CTLR_VERSION" ]]; then
+            git add Formula/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json
           fi
           
           # Check if there are actual changes to commit
@@ -337,6 +414,20 @@ jobs:
           
           # Clean tag message without package details: "crocson: Update to version 1.11.32"
           TAG_MESSAGE="crocson: Update to version ${{ steps.extract_data.outputs.LATEST_VERSION }}"
+
+          if [[ -n "$CTLR_VERSION" ]]; then
+            if [[ "$CROCSON_CHANGED" == "true" ]]; then
+              COMMIT_MESSAGE="$COMMIT_MESSAGE; ctlr: Update to version $CTLR_VERSION"
+            else
+              COMMIT_MESSAGE="ctlr: Update packages to version $CTLR_VERSION"
+            fi
+          fi
+
+          if [[ "$CROCSON_CHANGED" == "false" ]]; then
+            git commit -m "$COMMIT_MESSAGE"
+            git push origin main
+            exit 0
+          fi
           
           echo "Commit message: $COMMIT_MESSAGE"
           echo "Tag message: $TAG_MESSAGE"
