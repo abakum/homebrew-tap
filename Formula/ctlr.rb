@@ -1,7 +1,7 @@
 class Ctlr < Formula
   desc "Switch input sources with left and right modifier taps"
   homepage "https://github.com/abakum/ctlr"
-  version "0.7.11"
+  version "0.7.12"
   license "MIT"
 
   livecheck do
@@ -13,11 +13,11 @@ class Ctlr < Formula
   on_macos do
     on_arm do
       url "https://github.com/abakum/ctlr/releases/download/v#{version}-lw/ctlr-#{version}-macos-arm64.tar.gz"
-      sha256 "42a844d78f8c1f078db81a621748c541f9466d3b382022a20a181ecb607eb3cc"
+      sha256 "b358b415a9a2caa0808183c998446da628a3717684ebb44d900a10afef46cd7f"
     end
     on_intel do
       url "https://github.com/abakum/ctlr/releases/download/v#{version}-lw/ctlr-#{version}-macos-amd64.tar.gz"
-      sha256 "b30dadae3605b6e40350da8d19b8cdd1336af5058780f11c57b22bade787e838"
+      sha256 "4f9883460abe31c868fdc9d68e8494c954bdea261d0d50a25b6eb5c7af4437e0"
     end
   end
 
@@ -29,7 +29,7 @@ class Ctlr < Formula
 
     on_intel do
       url "https://github.com/abakum/ctlr/releases/download/v#{version}-lw/ctlr-#{version}-linux-amd64.tar.gz"
-      sha256 "5fbb945e6c3a700ae911f2c1575b209326963546fc91816984a4f893387cfc42"
+      sha256 "6a2e603b7fedd4328bb2dff4ccb6372da2ce494a0b18a621fd37d1e90d619df6"
     end
   end
 
