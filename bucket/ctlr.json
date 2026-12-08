@@ -17,8 +17,9 @@
   "post_install": [
     "if (!$global) {",
     "    try {",
-    "        & \"$dir\\ctlr.exe\" install --non-interactive",
-    "        if ($LASTEXITCODE -ne 0) { throw \"ctlr exited with code $LASTEXITCODE\" }",
+    "        $process = Start-Process -FilePath \"$dir\\ctlr.exe\" -ArgumentList 'install', '--non-interactive' -NoNewWindow -PassThru -ErrorAction Stop",
+    "        $process.WaitForExit()",
+    "        if ($process.ExitCode -ne 0) { throw \"ctlr exited with code $($process.ExitCode)\" }",
     "    } catch {",
     "        Write-Warning \"Could not configure ctlr autostart: $_. Run ctlr install under the same desktop account, from an elevated terminal if needed.\"",
     "    }",
@@ -27,8 +28,9 @@
   "pre_uninstall": [
     "if (!$global) {",
     "    try {",
-    "        & \"$dir\\ctlr.exe\" uninstall --non-interactive",
-    "        if ($LASTEXITCODE -ne 0) { throw \"ctlr exited with code $LASTEXITCODE\" }",
+    "        $process = Start-Process -FilePath \"$dir\\ctlr.exe\" -ArgumentList 'uninstall', '--non-interactive' -NoNewWindow -PassThru -ErrorAction Stop",
+    "        $process.WaitForExit()",
+    "        if ($process.ExitCode -ne 0) { throw \"ctlr exited with code $($process.ExitCode)\" }",
     "    } catch {",
     "        throw \"Could not remove ctlr autostart: $_. Run ctlr uninstall under the same desktop account, from an elevated terminal if needed, then retry.\"",
     "    }",
