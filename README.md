@@ -3,8 +3,8 @@
 ## ctlr (macOS and Linux)
 
 Install the input-source switcher on macOS (Apple Silicon or Intel) or Linux
-(x86-64, glibc 2.34 or newer) with a current Homebrew. Run these commands from
-your graphical desktop session without `sudo`:
+(x86-64) with a current Homebrew. Run these commands from your graphical desktop
+session without `sudo`:
 
 ```sh
 brew install abakum/tap/ctlr
@@ -23,8 +23,26 @@ An upgrade refreshes autostart. Uninstall stops the switcher and removes its
 autostart before removing the binary. If cleanup fails, address the reported
 error and retry `brew uninstall ctlr` from your graphical desktop session.
 
+Homebrew runs automatic setup before linking the `ctlr` command. The cask
+checks for an occupied command path first, but if linking or Homebrew's final
+registration fails after setup, the switcher or its autostart entries can remain
+even though Homebrew reports a failed install. If needed, run `ctlr uninstall`
+using the binary from that installation if it is still available.
+
+The cask's uninstall hook delegates desktop cleanup to the installed `ctlr`
+binary. Starting with the release after 0.7.16, that command also removes its
+background log and, on macOS, a saved binding file only if both keys match the
+built-in defaults. Custom bindings are kept. A failure to
+remove the log or redundant bindings warns but does not block package removal.
+If required cleanup fails, the log and bindings are left alone and normal cask
+removal stops. Manual `ctlr uninstall` will perform the same user cleanup
+without removing the package. These changes do not apply to 0.7.16: when
+upgrading from it, Homebrew uses the saved 0.7.16 hook and binary to remove
+that version.
+
 To build `ctlr` from the release sources on macOS or Linux, use the `go-ctlr`
-formula instead. Homebrew installs Go as a build dependency:
+formula instead. Homebrew installs Go as a build dependency and, on Linux,
+installs the formula's `libx11`, `libxcb`, and `libxtst` dependencies:
 
 ```sh
 brew install abakum/tap/go-ctlr
@@ -42,11 +60,12 @@ On macOS, grant Accessibility permission in System Settings > Privacy & Security
 Accessibility and restart ctlr. The release binaries are not Developer ID-signed
 or notarized; Gatekeeper may warn or block them.
 
-On Linux, X11/XTest/XCB runtime libraries are required. Wayland capture requires
-appropriate device-specific evdev permissions. On Linux ARM, use `go-ctlr` to
-build from source: the prebuilt `ctlr` cask is available only for x86-64 on
-Linux. See the [ctlr documentation](https://github.com/abakum/ctlr#run)
-for desktop integration, GNOME extension support, and input-device permissions.
+On Linux, the prebuilt cask requires system glibc 2.34 or newer and
+`libxcb.so.1` (`libxcb1` on Debian). It does not install these through Homebrew.
+Wayland capture requires appropriate device-specific evdev permissions. On
+Linux ARM, use `go-ctlr` to build from source. See the
+[ctlr documentation](https://github.com/abakum/ctlr#run) for desktop
+integration, GNOME extension support, and input-device permissions.
 
 ## ctlr (Windows)
 
