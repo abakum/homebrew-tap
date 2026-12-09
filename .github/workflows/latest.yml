@@ -41,10 +41,18 @@ jobs:
           echo "Latest version: $VERSION"
 
           # Extract SHA256 hashes from the .digest field (format: 'sha256:...')
-          TAR_SHA=$(jq -r '.assets[] | select(.name == "crocson.tar.xz") | .digest // empty' release.json | cut -d: -f2)
+          asset_sha() {
+            jq -er --arg name "$1" '
+              [.assets[] | select(.name == $name) | .digest]
+              | if length == 1 and (.[0] | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+                then .[0] | ltrimstr("sha256:")
+                else error("Missing, invalid or duplicate Crocson asset digest: " + $name) end
+            ' release.json
+          }
+          TAR_SHA=$(asset_sha crocson.tar.xz)
           EXE_SHA=$(jq -r '.assets[] | select(.name == "crocson.exe") | .digest // empty' release.json | cut -d: -f2)
-          DMG_ARM_SHA=$(jq -r '.assets[] | select(.name == "crocson-arm64.dmg") | .digest // empty' release.json | cut -d: -f2)
-          DMG_INTEL_SHA=$(jq -r '.assets[] | select(.name == "crocson-amd64.dmg") | .digest // empty' release.json | cut -d: -f2)
+          DMG_ARM_SHA=$(asset_sha crocson-arm64.dmg)
+          DMG_INTEL_SHA=$(asset_sha crocson-amd64.dmg)
 
           # Verify all required hashes were found
           if [[ -z "$TAR_SHA" ]] || [[ -z "$EXE_SHA" ]] || [[ -z "$DMG_ARM_SHA" ]] || [[ -z "$DMG_INTEL_SHA" ]]; then
@@ -73,13 +81,11 @@ jobs:
         run: |
           # Read current versions from files
           CURRENT_VERSION_CASK=$(grep -oP 'version "\K[^"]+' Casks/crocson.rb 2>/dev/null || echo "")
-          CURRENT_VERSION_FORMULA=$(grep -oP 'releases/download/v\K[^/]+' Formula/crocson.rb 2>/dev/null || echo "")
           CURRENT_VERSION_SCOOP=$(jq -r '.version // empty' bucket/crocson.json 2>/dev/null || echo "")
           CURRENT_VERSION_WINGET=$(grep -oP 'PackageVersion: \K[\d.]+' winget/abakum.crocson.yaml 2>/dev/null || echo "")
           
           echo "Current versions in package files:"
-          echo "  Homebrew Cask (macOS): $CURRENT_VERSION_CASK"
-          echo "  Homebrew Formula (Linux): $CURRENT_VERSION_FORMULA"
+          echo "  Homebrew Cask (macOS and Linux): $CURRENT_VERSION_CASK"
           echo "  Scoop Manifest (Windows): $CURRENT_VERSION_SCOOP"
           echo "  Winget Manifest (Windows): $CURRENT_VERSION_WINGET"
           
@@ -87,16 +93,11 @@ jobs:
           
           # Determine which packages need updates
           UPDATE_CASK=false
-          UPDATE_FORMULA=false
           UPDATE_SCOOP=false
           UPDATE_WINGET=false
           
           if [[ -n "$CURRENT_VERSION_CASK" ]] && [[ "$CURRENT_VERSION_CASK" != "$LATEST_VERSION" ]]; then
             UPDATE_CASK=true
-          fi
-          
-          if [[ -n "$CURRENT_VERSION_FORMULA" ]] && [[ "$CURRENT_VERSION_FORMULA" != "$LATEST_VERSION" ]]; then
-            UPDATE_FORMULA=true
           fi
           
           if [[ -n "$CURRENT_VERSION_SCOOP" ]] && [[ "$CURRENT_VERSION_SCOOP" != "$LATEST_VERSION" ]]; then
@@ -109,36 +110,33 @@ jobs:
           
           if [[ "${{ github.event.inputs.force_publish }}" == "true" ]]; then
             UPDATE_CASK=true
-            UPDATE_FORMULA=true
             UPDATE_SCOOP=true
             UPDATE_WINGET=true
           fi
           
           echo "Updates needed:"
           echo "  Homebrew Cask: $UPDATE_CASK"
-          echo "  Homebrew Formula: $UPDATE_FORMULA"
           echo "  Scoop Manifest: $UPDATE_SCOOP"
           echo "  Winget Manifest: $UPDATE_WINGET"
           
           # Export results for conditional steps (объединенные echo для SC2129)
           {
             echo "UPDATE_CASK=$UPDATE_CASK"
-            echo "UPDATE_FORMULA=$UPDATE_FORMULA"
             echo "UPDATE_SCOOP=$UPDATE_SCOOP"
             echo "UPDATE_WINGET=$UPDATE_WINGET"
             echo "CURRENT_VERSION_CASK=$CURRENT_VERSION_CASK"
-            echo "CURRENT_VERSION_FORMULA=$CURRENT_VERSION_FORMULA"
             echo "CURRENT_VERSION_SCOOP=$CURRENT_VERSION_SCOOP"
             echo "CURRENT_VERSION_WINGET=$CURRENT_VERSION_WINGET"
           } >> "$GITHUB_OUTPUT"
 
-      # Step 4: Update Homebrew Cask for macOS (if needed)
+      # Step 4: Update Homebrew Cask for macOS and Linux (if needed)
       - name: Update Homebrew Cask file
         if: steps.check_versions.outputs.UPDATE_CASK == 'true'
         env:
           NEW_VERSION: "${{ steps.extract_data.outputs.LATEST_VERSION }}"
           ARM_SHA: "${{ steps.extract_data.outputs.DMG_ARM_SHA }}"
           INTEL_SHA: "${{ steps.extract_data.outputs.DMG_INTEL_SHA }}"
+          TAR_SHA: "${{ steps.extract_data.outputs.TAR_SHA }}"
         run: |
           echo "Updating Homebrew Cask to version $NEW_VERSION..."
           
@@ -146,41 +144,22 @@ jobs:
             file = "Casks/crocson.rb"
             content = File.read(file)
             
-            # Update version number
-            content.gsub!(/version "[\d\.]+"/, "version \"#{ENV['NEW_VERSION']}\"")
-            
-            # Update SHA256 hashes for both architectures
-            # Format: sha256 arm: "...", intel: "..."
-            content.gsub!(/sha256\s+arm:\s*"[a-f0-9]+"/, "sha256 arm:          \"#{ENV['ARM_SHA']}\"")
-            content.gsub!(/intel:\s*"[a-f0-9]+"/, "intel:        \"#{ENV['INTEL_SHA']}\"")
-            
-            File.write(file, content)
-            puts "✅ Homebrew Cask file updated to v#{ENV['NEW_VERSION']}"
-          RUBY
+            version = ENV.fetch("NEW_VERSION")
+            abort "Invalid Crocson version: #{version}" unless version.match?(/\A\d+\.\d+\.\d+\z/)
+            fields = {
+              'version' => [/^(  version ")[\d.]+("$)/, version],
+              'macOS arm64' => [/^(    sha256 arm:\s*")[a-f0-9]{64}("[,]$)/, ENV.fetch("ARM_SHA")],
+              'macOS amd64' => [/^( +intel:\s*")[a-f0-9]{64}("$)/, ENV.fetch("INTEL_SHA")],
+              'Linux amd64' => [/^(    sha256 ")[a-f0-9]{64}(" # linux-amd64$)/, ENV.fetch("TAR_SHA")],
+            }
+            fields.each do |name, (pattern, value)|
+              abort "Invalid Crocson digest for #{name}" if name != 'version' && !value.match?(/\A[a-f0-9]{64}\z/)
+              abort "Expected one Crocson field for #{name}" unless content.scan(pattern).length == 1
 
-      # Step 5: Update Homebrew Formula for Linux (if needed)
-      - name: Update Homebrew Formula file
-        if: steps.check_versions.outputs.UPDATE_FORMULA == 'true'
-        env:
-          NEW_VERSION: "${{ steps.extract_data.outputs.LATEST_VERSION }}"
-          TAR_SHA: "${{ steps.extract_data.outputs.TAR_SHA }}"
-        run: |
-          echo "Updating Homebrew Formula to version $NEW_VERSION..."
-          
-          ruby <<-'RUBY'
-            file = "Formula/crocson.rb"
-            content = File.read(file)
-            
-            # Update download URL with new version
-            old_url_pattern = %r{url "https://github\.com/abakum/crocson/releases/download/v[\d\.]+/crocson\.tar\.xz"}
-            new_url = "url \"https://github.com/abakum/crocson/releases/download/v#{ENV['NEW_VERSION']}/crocson.tar.xz\""
-            content.gsub!(old_url_pattern, new_url)
-            
-            # Update SHA256 hash
-            content.gsub!(/sha256 "[a-f0-9]+"/, "sha256 \"#{ENV['TAR_SHA']}\"")
-            
+              content.sub!(pattern) { "#{$1}#{value}#{$2}" }
+            end
             File.write(file, content)
-            puts "Homebrew Formula file updated to v#{ENV['NEW_VERSION']}"
+            puts "Homebrew Cask updated to v#{version}"
           RUBY
 
       # Step 6: Update Scoop Manifest for Windows (if needed)
@@ -347,7 +326,7 @@ jobs:
 
       # Step 8: Commit and push changes directly to main; tag Crocson updates only.
       - name: Commit, tag and push changes to main
-        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_FORMULA == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true' || steps.update_ctlr.outputs.VERSION != ''
+        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true' || steps.update_ctlr.outputs.VERSION != ''
         env:
           TAG_NAME: "v${{ steps.extract_data.outputs.LATEST_VERSION }}"
           CTLR_VERSION: ${{ steps.update_ctlr.outputs.VERSION }}
@@ -360,10 +339,6 @@ jobs:
           FILES_ADDED=false
           if [[ "${{ steps.check_versions.outputs.UPDATE_CASK }}" == "true" ]]; then
             git add "Casks/crocson.rb"
-            FILES_ADDED=true
-          fi
-          if [[ "${{ steps.check_versions.outputs.UPDATE_FORMULA }}" == "true" ]]; then
-            git add "Formula/crocson.rb"
             FILES_ADDED=true
           fi
           if [[ "${{ steps.check_versions.outputs.UPDATE_SCOOP }}" == "true" ]]; then
@@ -394,9 +369,6 @@ jobs:
           if [[ "${{ steps.check_versions.outputs.UPDATE_CASK }}" == "true" ]]; then
             COMMIT_PARTS+=("cask: ${{ steps.check_versions.outputs.CURRENT_VERSION_CASK }}")
           fi
-          if [[ "${{ steps.check_versions.outputs.UPDATE_FORMULA }}" == "true" ]]; then
-            COMMIT_PARTS+=("formula: ${{ steps.check_versions.outputs.CURRENT_VERSION_FORMULA }}")
-          fi
           if [[ "${{ steps.check_versions.outputs.UPDATE_SCOOP }}" == "true" ]]; then
             COMMIT_PARTS+=("scoop: ${{ steps.check_versions.outputs.CURRENT_VERSION_SCOOP }}")
           fi
@@ -404,7 +376,7 @@ jobs:
             COMMIT_PARTS+=("winget: ${{ steps.check_versions.outputs.CURRENT_VERSION_WINGET }}")
           fi
           
-          # Format detailed commit message: "crocson: Update to version 1.11.32 (cask: 1.11.31, formula: 1.11.31)"
+          # Format detailed commit message: "crocson: Update to version 1.11.32 (cask: 1.11.31)"
           COMMIT_MESSAGE="crocson: Update to version ${{ steps.extract_data.outputs.LATEST_VERSION }}"
           if [[ ${#COMMIT_PARTS[@]} -gt 0 ]]; then
             COMMIT_MESSAGE="$COMMIT_MESSAGE (${COMMIT_PARTS[0]}"
@@ -456,10 +428,7 @@ jobs:
           echo "Changes successfully pushed to main branch with tag $TAG_NAME"
           echo "Package files updated for:"
           if [[ "${{ steps.check_versions.outputs.UPDATE_CASK }}" == "true" ]]; then
-            echo "   - macOS (Homebrew Cask)"
-          fi
-          if [[ "${{ steps.check_versions.outputs.UPDATE_FORMULA }}" == "true" ]]; then
-            echo "   - Linux (Homebrew Formula)"
+            echo "   - macOS and Linux (Homebrew Cask)"
           fi
           if [[ "${{ steps.check_versions.outputs.UPDATE_SCOOP }}" == "true" ]]; then
             echo "   - Windows (Scoop Manifest)"

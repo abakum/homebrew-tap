@@ -60,25 +60,20 @@ scoop install abakum/ctlr
 The `latest.yml` workflow updates the Scoop manifest, Homebrew cask and formula
 from the latest ctlr release.
 
-## How do I install on macOS?
+## Crocson (macOS and Linux)
 
-- `brew install --cask abakum/tap/crocson` then
-- `brew upgrade --cask crocson`
+Use a current Homebrew on macOS (Apple Silicon or Intel) or Linux (x86-64):
 
-Or
-- `brew tap abakum/tap` then
-- `brew install --cask crocson` then
-- `brew upgrade --cask crocson`
+```sh
+brew install abakum/tap/crocson
+brew upgrade crocson
+brew uninstall crocson
+```
 
-## How do I install on Linux?
-
-- `brew install abakum/tap/crocson` then
-- `brew upgrade crocson`
-
-Or
-- `brew tap abakum/tap` then
-- `brew install crocson` then
-- `brew upgrade crocson`
+On Linux, Homebrew installs the `crocson` command and a menu entry with its
+icon for the installing user. The menu entry does not require adding the
+Homebrew prefix to your desktop's `PATH` or `XDG_DATA_DIRS`. An existing Linux
+formula installation is not migrated automatically.
 
 ## How do I install on Windows?
 

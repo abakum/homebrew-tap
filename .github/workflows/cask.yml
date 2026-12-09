@@ -33,10 +33,10 @@ jobs:
             exit 1
           fi
 
-          ARM_SHA=$(grep -oP 'arm:\s+"\K[a-f0-9]+' Casks/crocson.rb)
-          INTEL_SHA=$(grep -oP 'intel:\s+"\K[a-f0-9]+' Casks/crocson.rb)
+          ARM_SHA=$(grep -oP '^\s*sha256 arm:\s+"\K[a-f0-9]{64}(?=",$)' Casks/crocson.rb)
+          INTEL_SHA=$(grep -oP '^\s+intel:\s+"\K[a-f0-9]{64}(?="$)' Casks/crocson.rb)
 
-          if [[ -z "$ARM_SHA" ]] || [[ -z "$INTEL_SHA" ]]; then
+          if [[ ! "$ARM_SHA" =~ ^[a-f0-9]{64}$ || ! "$INTEL_SHA" =~ ^[a-f0-9]{64}$ ]]; then
             echo "Error: Could not extract SHA256 hashes from Casks/crocson.rb"
             exit 1
           fi
