@@ -1,16 +1,16 @@
 {
-  "version": "0.7.17",
+  "version": "0.7.18",
   "description": "Switch input sources with left and right modifier taps",
   "homepage": "https://github.com/abakum/ctlr",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/abakum/ctlr/releases/download/v0.7.17-lw/ctlr-0.7.17-windows-amd64.zip",
-      "hash": "1351afb0081c0c8a358134717d095cdbf070ed86b263a17b66736c0a4462a5fd"
+      "url": "https://github.com/abakum/ctlr/releases/download/v0.7.18-lw/ctlr-0.7.18-windows-amd64.zip",
+      "hash": "9fcfbbf5470784934374ab16276c12aee2f39d72ee50bd7b0bd251152217ac5c"
     },
     "32bit": {
-      "url": "https://github.com/abakum/ctlr/releases/download/v0.7.17-lw/ctlr-0.7.17-windows-386.zip",
-      "hash": "070e80e0567026c10c0bd60b546ab613b38e2e572ce3f690dae5af22351f8c0f"
+      "url": "https://github.com/abakum/ctlr/releases/download/v0.7.18-lw/ctlr-0.7.18-windows-386.zip",
+      "hash": "fbae299b09178805fc1d90a96b882efc42f042246a78d95da8327105e2201ffe"
     }
   },
   "bin": "ctlr.exe",

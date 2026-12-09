@@ -2,14 +2,14 @@ cask "ctlr" do
   arch arm: "arm64", intel: "amd64"
   os macos: "macos", linux: "linux"
 
-  version "0.7.17"
+  version "0.7.18"
 
   on_macos do
     on_arm do
-      sha256 "89190895e8fbdeede84d5341ab03708b06e3fac97784e17a383b5ad4ddeccb41" # macos-arm64
+      sha256 "3af8dcfd0743a4d7fa0dfa91e99fa38633d3fc1567dbde617d2de13c72792e8d" # macos-arm64
     end
     on_intel do
-      sha256 "d8f47989d96816a4571dfe41f2f617dcae6256c096ca5b13088f009004bb8bb1" # macos-amd64
+      sha256 "f65df11745afcc8e3403177422e685f6c1f55093863b707fa99142ef59254e68" # macos-amd64
     end
 
     caveats <<~EOS
@@ -19,7 +19,7 @@ cask "ctlr" do
     EOS
   end
   on_linux do
-    sha256 "28267ea9b6c0c9224951ff90b5925830b9a84a2282cc214873b2e9884e3e4021" # linux-amd64
+    sha256 "d2c96ea5b0f74abb758265e250abacd0056533cb17d10a0f5172033af99bf22a" # linux-amd64
     depends_on arch: :x86_64
 
     caveats <<~EOS
