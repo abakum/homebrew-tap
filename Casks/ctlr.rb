@@ -15,7 +15,6 @@ cask "ctlr" do
   on_linux do
     sha256 "b5ee7012acd2e22ddd647f76cbf9028036f0287562c4a873e4ceca8715f087da" # linux-amd64
     depends_on arch: :x86_64
-    depends_on formula: ["libx11", "libxcb", "libxtst"]
   end
 
   url "https://github.com/abakum/ctlr/releases/download/v#{version}-lw/ctlr-#{version}-#{os}-#{arch}.tar.gz"
@@ -60,7 +59,8 @@ cask "ctlr" do
     Security > Accessibility, then restart ctlr. Release binaries are not
     Developer ID-signed or notarized; Gatekeeper may warn or block them.
 
-    On Linux, the prebuilt binary requires glibc 2.34 or newer. Wayland input
-    capture requires appropriate device-specific evdev permissions.
+    On Linux, the prebuilt binary requires system glibc 2.34 or newer and
+    libxcb.so.1 (libxcb1 on Debian). Wayland input capture requires appropriate
+    device-specific evdev permissions.
   EOS
 end
