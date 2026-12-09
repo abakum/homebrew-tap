@@ -1,9 +1,9 @@
 class GoCtlr < Formula
   desc "Switch input sources with left and right modifier taps"
   homepage "https://github.com/abakum/ctlr"
-  url "https://github.com/abakum/ctlr/archive/refs/tags/v0.7.14-lw.tar.gz"
-  version "0.7.14"
-  sha256 "7eade019b9d970a5069e063ea6b8eb9ba0dd1b80f6742bb5636c0b319571e87d"
+  url "https://github.com/abakum/ctlr/archive/refs/tags/v0.7.15-lw.tar.gz"
+  version "0.7.15"
+  sha256 "7a28d94ba4f4b00e609b5397eb883bdc249dd97e7c6faf0568f2aae53425cf53"
   license "MIT"
 
   livecheck do
@@ -19,8 +19,6 @@ class GoCtlr < Formula
     depends_on "libxcb"
     depends_on "libxtst"
   end
-
-  conflicts_with "ctlr", because: "both install a ctlr executable"
 
   def install
     ENV["CGO_ENABLED"] = "1"

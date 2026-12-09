@@ -3,28 +3,40 @@
 ## ctlr (macOS and Linux)
 
 Install the input-source switcher on macOS (Apple Silicon or Intel) or Linux
-(x86-64, glibc 2.34 or newer):
+(x86-64, glibc 2.34 or newer) with a current Homebrew. Run these commands from
+your graphical desktop session without `sudo`:
 
 ```sh
 brew install abakum/tap/ctlr
 ```
+
+The cask configures autostart and starts the switcher. If it warns that setup
+failed, address the reported problem and run `ctlr install` from the same
+desktop account. To update or remove the cask:
+
+```sh
+brew upgrade ctlr
+brew uninstall ctlr
+```
+
+An upgrade refreshes autostart. Uninstall stops the switcher and removes its
+autostart before removing the binary. If cleanup fails, address the reported
+error and retry `brew uninstall ctlr` from your graphical desktop session.
 
 To build `ctlr` from the release sources on macOS or Linux, use the `go-ctlr`
 formula instead. Homebrew installs Go as a build dependency:
 
 ```sh
 brew install abakum/tap/go-ctlr
+ctlr install
 ```
 
-Both formulas install the `ctlr` command, so install only one of them.
+Both packages install the `ctlr` command, so install only one of them.
 
-Run `ctlr console` as your desktop user for diagnostics. Run `ctlr install` to
-configure autostart at graphical sign-in and start the switcher. After
-upgrading the installed formula (`brew upgrade ctlr` or `brew upgrade go-ctlr`),
-rerun `ctlr install` to refresh autostart and restart it. Before removing the
-package, run `ctlr uninstall`, then `brew uninstall ctlr` or
-`brew uninstall go-ctlr` as appropriate.
-Do not use `brew services` or run ctlr as root.
+For `go-ctlr`, rerun `ctlr install` after `brew upgrade go-ctlr` to refresh
+autostart and restart the switcher. Run `ctlr uninstall` before
+`brew uninstall go-ctlr`. Run `ctlr console` as your desktop user for
+diagnostics. Do not use `brew services` or run `ctlr` as root.
 
 On macOS, grant Accessibility permission in System Settings > Privacy & Security >
 Accessibility and restart ctlr. The release binaries are not Developer ID-signed
@@ -32,7 +44,7 @@ or notarized; Gatekeeper may warn or block them.
 
 On Linux, X11/XTest/XCB runtime libraries are required. Wayland capture requires
 appropriate device-specific evdev permissions. On Linux ARM, use `go-ctlr` to
-build from source: the prebuilt `ctlr` formula is available only for x86-64 on
+build from source: the prebuilt `ctlr` cask is available only for x86-64 on
 Linux. See the [ctlr documentation](https://github.com/abakum/ctlr#run)
 for desktop integration, GNOME extension support, and input-device permissions.
 
@@ -45,7 +57,7 @@ scoop bucket add abakum https://github.com/abakum/homebrew-tap
 scoop install abakum/ctlr
 ```
 
-The `latest.yml` workflow updates the Scoop manifest and both Homebrew formulas
+The `latest.yml` workflow updates the Scoop manifest, Homebrew cask and formula
 from the latest ctlr release.
 
 ## How do I install on macOS?

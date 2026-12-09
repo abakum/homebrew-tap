@@ -267,7 +267,7 @@ jobs:
             puts "Winget locale manifest updated to v#{new_version}"
           RUBY
 
-      - name: Update ctlr Homebrew formulas and Scoop manifest
+      - name: Update ctlr Homebrew cask, formula and Scoop manifest
         id: update_ctlr
         shell: bash
         env:
@@ -282,7 +282,7 @@ jobs:
           fi
           export CTLR_VERSION="${BASH_REMATCH[1]}"
           if [[ "$FORCE_UPDATE" != true ]] &&
-             grep -Fxq "  version \"$CTLR_VERSION\"" Formula/ctlr.rb &&
+             grep -Fxq "  version \"$CTLR_VERSION\"" Casks/ctlr.rb &&
              grep -Fxq "  version \"$CTLR_VERSION\"" Formula/go-ctlr.rb &&
              jq -e --arg version "$CTLR_VERSION" '.version == $version' bucket/ctlr.json > /dev/null; then
             echo "All ctlr recipes are already at $tag"
@@ -291,8 +291,10 @@ jobs:
 
           asset_sha() {
             jq -er --arg name "ctlr-$CTLR_VERSION-$1" '
-              .assets[] | select(.name == $name) | .digest // empty
-              | select(test("^sha256:[a-f0-9]{64}$")) | ltrimstr("sha256:")
+              [.assets[] | select(.name == $name) | .digest]
+              | if length == 1 and (.[0] | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+                then .[0] | ltrimstr("sha256:")
+                else error("Missing or invalid ctlr asset digest: " + $name) end
             ' <<< "$release"
           }
           MAC_ARM_SHA=$(asset_sha macos-arm64.tar.gz)
@@ -309,17 +311,19 @@ jobs:
             require "json"
 
             version = ENV.fetch("CTLR_VERSION")
-            binary = File.read("Formula/ctlr.rb")
+            cask = File.read("Casks/ctlr.rb")
             source = File.read("Formula/go-ctlr.rb")
             scoop = JSON.parse(File.read("bucket/ctlr.json"))
 
-            [binary, source].each do |formula|
-              abort "Missing ctlr version field" unless formula.sub!(/^  version "[\d.]+"$/, %(  version "#{version}"))
+            [cask, source].each do |recipe|
+              abort "Missing ctlr version field" unless recipe.sub!(/^  version "[\d.]+"$/, %(  version "#{version}"))
             end
 
             { "macos-arm64" => "MAC_ARM_SHA", "macos-amd64" => "MAC_INTEL_SHA", "linux-amd64" => "LINUX_SHA" }.each do |platform, key|
-              pattern = /(-#{platform}\.tar\.gz"\n\s+sha256 ")[a-f0-9]{64}("$)/
-              abort "Missing ctlr checksum for #{platform}" unless binary.sub!(pattern) { "#{$1}#{ENV.fetch(key)}#{$2}" }
+              pattern = /^(\s*sha256 ")[a-f0-9]{64}(" # #{platform}$)/
+              abort "Expected one ctlr checksum for #{platform}" unless cask.scan(pattern).length == 1
+
+              cask.sub!(pattern) { "#{$1}#{ENV.fetch(key)}#{$2}" }
             end
 
             abort "Missing go-ctlr archive URL" unless source.sub!(/^  url ".*"$/, %(  url "#{ENV.fetch('SOURCE_URL')}"))
@@ -332,12 +336,12 @@ jobs:
               entry["hash"] = ENV.fetch(key)
             end
 
-            File.write("Formula/ctlr.rb", binary)
+            File.write("Casks/ctlr.rb", cask)
             File.write("Formula/go-ctlr.rb", source)
             File.write("bucket/ctlr.json", JSON.pretty_generate(scoop) + "\n")
           RUBY
 
-          if ! git diff --quiet -- Formula/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json; then
+          if ! git diff --quiet -- Casks/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json; then
             echo "VERSION=$CTLR_VERSION" >> "$GITHUB_OUTPUT"
           fi
 
@@ -376,7 +380,7 @@ jobs:
             CROCSON_CHANGED=true
           fi
           if [[ -n "$CTLR_VERSION" ]]; then
-            git add Formula/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json
+            git add Casks/ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json
           fi
           
           # Check if there are actual changes to commit
