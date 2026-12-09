@@ -63,9 +63,21 @@ cask "ctlr" do
       exit 1
     fi
 
-    if ! "${0%/*}/ctlr" install --non-interactive; then
+    warn_setup_incomplete() {
       quoted_path=$(printf '%s' "$1" | sed "s/'/'\\\\''/g")
       printf "Warning: ctlr setup did not complete. Rerun from your graphical session without sudo:\n  '%s' install\n" "$quoted_path" >&2
+    }
+
+    ctlr="${0%/*}/ctlr"
+    if [ "$(uname -s)" = Darwin ] && /usr/bin/xattr -p com.apple.quarantine "$ctlr" >/dev/null 2>&1; then
+      if ! /usr/bin/xattr -d com.apple.quarantine "$ctlr"; then
+        warn_setup_incomplete "$1"
+        exit 0
+      fi
+    fi
+
+    if ! "$ctlr" install --non-interactive; then
+      warn_setup_incomplete "$1"
     fi
   SH
   installer script: {
