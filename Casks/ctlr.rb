@@ -37,7 +37,8 @@ cask "ctlr" do
     fi
 
     if ! "${0%/*}/ctlr" install --non-interactive; then
-      printf '%s\n' 'Warning: ctlr autostart setup failed. Run ctlr install from your graphical session without sudo to set up or restore autostart.' >&2
+      quoted_path=$(printf '%s' "$1" | sed "s/'/'\\\\''/g")
+      printf "Warning: ctlr setup did not complete. Rerun from your graphical session without sudo:\n  '%s' install\n" "$quoted_path" >&2
     fi
   SH
   installer script: {
