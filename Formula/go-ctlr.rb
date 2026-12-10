@@ -22,7 +22,8 @@ class GoCtlr < Formula
 
   def install
     ENV["CGO_ENABLED"] = "1"
-    system "go", "build", *std_go_args(ldflags: "-s -w", output: bin/"ctlr"), "./cmd/ctlr"
+    package = File.file?("main_unix.go") ? "." : "./cmd/ctlr"
+    system "go", "build", *std_go_args(ldflags: "-s -w", output: bin/"ctlr"), package
   end
 
   def caveats
