@@ -40,6 +40,10 @@ cask "ctlr" do
     strategy :github_latest
   end
 
+  on_macos do
+    conflicts_with cask: "app-ctlr"
+  end
+
   generated_script "install-ctlr.sh", content: <<~'SH'
     #!/bin/sh
     if [ "$(uname -s)" = Linux ]; then

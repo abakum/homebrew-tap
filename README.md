@@ -1,5 +1,38 @@
 # Abakum Tap
 
+## app-ctlr (macOS experiment)
+
+Use `app-ctlr` instead of `ctlr` or `go-ctlr`: they share the same settings
+and LaunchAgent. To switch, uninstall the `ctlr` cask first. If you installed
+`go-ctlr`, run `ctlr uninstall` before `brew uninstall go-ctlr`.
+
+From your graphical session, without `sudo`:
+
+```sh
+brew install abakum/tap/app-ctlr
+brew upgrade app-ctlr
+brew uninstall app-ctlr
+```
+
+Homebrew installs `ctlr.app` in `/Applications` by default and configures
+autostart by running `ctlr install --non-interactive` from inside the installed
+app. It does not link a command into `PATH`. Grant Accessibility to `ctlr.app`
+in System Settings > Privacy & Security and check Input Monitoring if needed.
+Sign out and back in to verify that the LaunchAgent switches input sources.
+
+If setup fails, address the reported problem and rerun
+`/Applications/ctlr.app/Contents/MacOS/ctlr install`. If you
+used `--appdir`, use the same app directory for upgrades and in the manual
+command. Gatekeeper may block this ad hoc-signed, unnotarized build. If you
+trust the release, approve the app in System Settings before retrying.
+Uninstall runs the app's `ctlr uninstall` before removing
+it and stops if required cleanup fails. If a failed upgrade restores the old
+app but not its LaunchAgent, rerun the setup command from the restored app.
+
+The app's path stays the same across upgrades, but macOS may still ask for
+Accessibility or Input Monitoring again. This is the behavior the cask is
+intended to test.
+
 ## ctlr (macOS and Linux)
 
 Install the input-source switcher on macOS (Apple Silicon or Intel) or Linux
