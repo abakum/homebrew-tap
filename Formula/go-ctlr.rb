@@ -1,9 +1,9 @@
 class GoCtlr < Formula
   desc "Switch input sources with left and right modifier taps"
   homepage "https://github.com/abakum/ctlr"
-  url "https://github.com/abakum/ctlr/archive/refs/tags/v0.7.21-lw.tar.gz"
-  version "0.7.21"
-  sha256 "7f2bfcf996aca17692cdb3c6b9f72982f965ff61bb6aa434f5be4c6f42009b33"
+  url "https://github.com/abakum/ctlr/archive/refs/tags/v0.7.22-lw.tar.gz"
+  version "0.7.22"
+  sha256 "28f94dfc97be6fd42255db60777df35ee6379c782eaa1f8dfadefc3518b3dad3"
   license "MIT"
 
   livecheck do
