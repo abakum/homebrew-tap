@@ -92,7 +92,7 @@ cask "ctlr" do
 
   uninstall script: {
     executable:   "ctlr",
-    args:         ["uninstall", "--non-interactive"],
+    args:         ["uninstall"],
     must_succeed: true,
   }
 

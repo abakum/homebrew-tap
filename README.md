@@ -3,16 +3,16 @@
 ## app-ctlr (macOS experiment)
 
 Use `app-ctlr` instead of `ctlr` or `go-ctlr`: they share the same settings
-and LaunchAgent. To switch, uninstall the `ctlr` cask first. If you installed
-`go-ctlr`, run `ctlr uninstall` before `brew uninstall go-ctlr`.
+and LaunchAgent. To switch from the `ctlr` cask, run `brew uninstall ctlr` first.
+To switch from `go-ctlr`, run `ctlr uninstall && brew uninstall go-ctlr` first.
 
 From your graphical session, without `sudo`:
 
 ```sh
 brew install abakum/tap/app-ctlr
-brew upgrade app-ctlr
-brew uninstall app-ctlr
 ```
+
+Use `brew upgrade app-ctlr` to update or `brew uninstall app-ctlr` to remove it.
 
 Homebrew installs `ctlr.app` in `/Applications` by default and configures
 autostart by running `ctlr install --non-interactive` from inside the installed
@@ -78,16 +78,19 @@ formula instead. Homebrew installs Go as a build dependency and, on Linux,
 installs the formula's `libx11`, `libxcb`, and `libxtst` dependencies:
 
 ```sh
-brew install abakum/tap/go-ctlr
-ctlr install
+brew install abakum/tap/go-ctlr && ctlr install
 ```
 
-Both packages install the `ctlr` command, so install only one of them.
+The `ctlr` cask and `go-ctlr` formula both install the `ctlr` command. On macOS,
+`app-ctlr` also shares their settings and LaunchAgent. Install only one of the
+three.
 
-For `go-ctlr`, rerun `ctlr install` after `brew upgrade go-ctlr` to refresh
-autostart and restart the switcher. Run `ctlr uninstall` before
-`brew uninstall go-ctlr`. Run `ctlr console` as your desktop user for
-diagnostics. Do not use `brew services` or run `ctlr` as root.
+The `go-ctlr` formula does not manage autostart. To upgrade and refresh
+autostart, run `brew upgrade go-ctlr && ctlr install`. To remove the formula,
+run `ctlr uninstall && brew uninstall go-ctlr`.
+
+Run `ctlr console` as your desktop user for diagnostics. Do not use
+`brew services` or run `ctlr` as root.
 
 On macOS, grant Accessibility permission in System Settings > Privacy & Security >
 Accessibility and restart ctlr. The release binaries are not Developer ID-signed
@@ -109,8 +112,10 @@ scoop bucket add abakum https://github.com/abakum/homebrew-tap
 scoop install abakum/ctlr
 ```
 
-The `latest.yml` workflow updates the Scoop manifest, Homebrew cask and formula
-from the latest ctlr release.
+The [Update via GitHub API](https://github.com/abakum/homebrew-tap/actions/workflows/latest.yml)
+workflow (`latest.yml`) updates the Scoop manifest, the `ctlr` and `app-ctlr`
+casks, and the `go-ctlr` formula from the latest `ctlr` release. It is triggered
+manually, not when a `ctlr` release is published.
 
 ## Crocson (macOS and Linux)
 
