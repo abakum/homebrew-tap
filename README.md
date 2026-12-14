@@ -117,6 +117,30 @@ workflow (`latest.yml`) updates the Scoop manifest, the `ctlr` and `app-ctlr`
 casks, and the `go-ctlr` formula from the latest `ctlr` release. It is triggered
 manually, not when a `ctlr` release is published.
 
+## drTags
+
+Install the prebuilt `drt` command on macOS (Apple Silicon or Intel) or Linux (x86-64):
+
+```sh
+brew install abakum/tap/drt
+```
+
+On Linux, the release binary needs system GTK 3 (`libgtk-3.so.0`) and glibc 2.34
+or later. On macOS, the binaries are not Developer ID-signed or notarized.
+
+On Windows x64, use Scoop:
+
+```powershell
+scoop bucket add abakum https://github.com/abakum/homebrew-tap
+scoop install abakum/drt
+```
+
+Neither package configures DaVinci Resolve or desktop integration. To enable it,
+run `drt -h` and confirm the installation prompt. If enabled, run `drt -h` and
+confirm removal before upgrading or uninstalling the package: shortcuts can
+point to the old version's executable. Enable the integration again after
+upgrading if needed.
+
 ## Crocson (macOS and Linux)
 
 Use a current Homebrew on macOS (Apple Silicon or Intel) or Linux (x86-64):
