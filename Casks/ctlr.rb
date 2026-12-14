@@ -2,9 +2,8 @@ cask "ctlr" do
   arch arm: "arm64", intel: "amd64"
   os macos: "macos", linux: "linux"
 
-  version "0.7.23"
-
   on_macos do
+    version "0.7.23"
     on_arm do
       sha256 "e290d6b113c1ddce17df1810904810b83a4ca9fc8c8f3979ca117f652a9e5365" # macos-arm64
     end
@@ -19,6 +18,7 @@ cask "ctlr" do
     EOS
   end
   on_linux do
+    version "0.7.23"
     sha256 "f2f3d5c3c2cd166bac6b99b8d37350a29bfae8c34be14ab5c9199c4eeb3f261d" # linux-amd64
     depends_on arch: :x86_64
 

@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-package-recipes
+  cancel-in-progress: false
+
 jobs:
   update-all:
     runs-on: ubuntu-latest
@@ -246,132 +250,27 @@ jobs:
             puts "Winget locale manifest updated to v#{new_version}"
           RUBY
 
-      - name: Update ctlr Homebrew casks, formula and Scoop manifest
-        id: update_ctlr
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FORCE_UPDATE: ${{ inputs.force_publish }}
-        run: |
-          release=$(gh api repos/abakum/ctlr/releases/latest)
-          tag=$(jq -er '.tag_name' <<< "$release")
-          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-lw$ ]]; then
-            echo "Unexpected ctlr release tag: $tag" >&2
-            exit 1
-          fi
-          export CTLR_VERSION="${BASH_REMATCH[1]}"
-
-          asset_sha() {
-            jq -er --arg name "ctlr-$CTLR_VERSION-$1" '
-              [.assets[] | select(.name == $name) | .digest]
-              | if length == 1 and (.[0] | type == "string" and test("^sha256:[a-f0-9]{64}$"))
-                then .[0] | ltrimstr("sha256:")
-                else error("Missing or invalid ctlr asset digest: " + $name) end
-            ' <<< "$release"
-          }
-
-          MAC_ARM_APP_SHA=$(asset_sha macos-arm64-app.tar.gz)
-          MAC_INTEL_APP_SHA=$(asset_sha macos-amd64-app.tar.gz)
-          export MAC_ARM_APP_SHA MAC_INTEL_APP_SHA
-          if [[ "$FORCE_UPDATE" != true ]] &&
-             grep -Fxq "  version \"$CTLR_VERSION\"" Casks/app-ctlr.rb &&
-             grep -Fxq "  version \"$CTLR_VERSION\"" Casks/ctlr.rb &&
-             grep -Fxq "  version \"$CTLR_VERSION\"" Formula/go-ctlr.rb &&
-             jq -e --arg version "$CTLR_VERSION" '.version == $version' bucket/ctlr.json > /dev/null; then
-            echo "All ctlr recipes are already at $tag"
-            exit 0
-          fi
-
-          MAC_ARM_SHA=$(asset_sha macos-arm64.tar.gz)
-          MAC_INTEL_SHA=$(asset_sha macos-amd64.tar.gz)
-          LINUX_SHA=$(asset_sha linux-amd64.tar.gz)
-          WINDOWS_AMD64_SHA=$(asset_sha windows-amd64.zip)
-          WINDOWS_386_SHA=$(asset_sha windows-386.zip)
-          SOURCE_URL="https://github.com/abakum/ctlr/archive/refs/tags/$tag.tar.gz"
-          SOURCE_SHA=$(curl --fail --silent --show-error --location --retry 3 "$SOURCE_URL" | sha256sum | cut -d' ' -f1)
-          export MAC_ARM_SHA MAC_INTEL_SHA LINUX_SHA SOURCE_URL SOURCE_SHA
-          export WINDOWS_AMD64_SHA WINDOWS_386_SHA
-
-          ruby <<-'RUBY'
-            require "json"
-
-            version = ENV.fetch("CTLR_VERSION")
-            cask = File.read("Casks/ctlr.rb")
-            app_cask = File.read("Casks/app-ctlr.rb")
-            source = File.read("Formula/go-ctlr.rb")
-            scoop = JSON.parse(File.read("bucket/ctlr.json"))
-
-            [cask, app_cask, source].each do |recipe|
-              abort "Missing ctlr version field" unless recipe.sub!(/^  version "[\d.]+"$/, %(  version "#{version}"))
-            end
-
-            { "macos-arm64" => "MAC_ARM_SHA", "macos-amd64" => "MAC_INTEL_SHA", "linux-amd64" => "LINUX_SHA" }.each do |platform, key|
-              pattern = /^(\s*sha256 ")[a-f0-9]{64}(" # #{platform}$)/
-              abort "Expected one ctlr checksum for #{platform}" unless cask.scan(pattern).length == 1
-
-              cask.sub!(pattern) { "#{$1}#{ENV.fetch(key)}#{$2}" }
-            end
-
-            { "  sha256 arm:" => "MAC_ARM_APP_SHA", "         intel:" => "MAC_INTEL_APP_SHA" }.each do |prefix, key|
-              pattern = /^(#{prefix} +")[a-f0-9]{64}(",?$)/
-              abort "Expected one app-ctlr checksum for #{key}" unless app_cask.scan(pattern).length == 1
-
-              app_cask.sub!(pattern) { "#{$1}#{ENV.fetch(key)}#{$2}" }
-            end
-
-            abort "Missing go-ctlr archive URL" unless source.sub!(/^  url ".*"$/, %(  url "#{ENV.fetch('SOURCE_URL')}"))
-            abort "Missing go-ctlr checksum" unless source.sub!(/^  sha256 "[a-f0-9]{64}"$/, %(  sha256 "#{ENV.fetch('SOURCE_SHA')}"))
-
-            scoop["version"] = version
-            { "64bit" => "WINDOWS_AMD64_SHA", "32bit" => "WINDOWS_386_SHA" }.each do |arch, key|
-              entry = scoop.fetch("architecture").fetch(arch)
-              entry["url"] = scoop.fetch("autoupdate").fetch("architecture").fetch(arch).fetch("url").gsub("$version", version)
-              entry["hash"] = ENV.fetch(key)
-            end
-
-            File.write("Casks/ctlr.rb", cask)
-            File.write("Casks/app-ctlr.rb", app_cask)
-            File.write("Formula/go-ctlr.rb", source)
-            File.write("bucket/ctlr.json", JSON.pretty_generate(scoop) + "\n")
-          RUBY
-
-          if ! git diff --quiet -- Casks/ctlr.rb Casks/app-ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json; then
-            echo "VERSION=$CTLR_VERSION" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Step 8: Commit and push changes directly to main; tag Crocson updates only.
+      # Commit and push Crocson changes directly to main.
       - name: Commit, tag and push changes to main
-        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true' || steps.update_ctlr.outputs.VERSION != ''
+        if: steps.check_versions.outputs.UPDATE_CASK == 'true' || steps.check_versions.outputs.UPDATE_SCOOP == 'true' || steps.check_versions.outputs.UPDATE_WINGET == 'true'
         env:
           TAG_NAME: "v${{ steps.extract_data.outputs.LATEST_VERSION }}"
-          CTLR_VERSION: ${{ steps.update_ctlr.outputs.VERSION }}
         run: |
           # Configure git identity for the action
           git config --local user.name "github-actions[bot]"
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           
           # Add changed files to staging
-          FILES_ADDED=false
           if [[ "${{ steps.check_versions.outputs.UPDATE_CASK }}" == "true" ]]; then
             git add "Casks/crocson.rb"
-            FILES_ADDED=true
           fi
           if [[ "${{ steps.check_versions.outputs.UPDATE_SCOOP }}" == "true" ]]; then
             git add "bucket/crocson.json"
-            FILES_ADDED=true
           fi
           if [[ "${{ steps.check_versions.outputs.UPDATE_WINGET }}" == "true" ]]; then
             git add "winget/"
-            FILES_ADDED=true
           fi
           
-          CROCSON_CHANGED=false
-          if [[ "$FILES_ADDED" == "true" ]] && ! git diff --cached --quiet; then
-            CROCSON_CHANGED=true
-          fi
-          if [[ -n "$CTLR_VERSION" ]]; then
-            git add Casks/ctlr.rb Casks/app-ctlr.rb Formula/go-ctlr.rb bucket/ctlr.json
-          fi
           
           # Check if there are actual changes to commit
           if git diff --cached --quiet; then
@@ -406,19 +305,6 @@ jobs:
           # Clean tag message without package details: "crocson: Update to version 1.11.32"
           TAG_MESSAGE="crocson: Update to version ${{ steps.extract_data.outputs.LATEST_VERSION }}"
 
-          if [[ -n "$CTLR_VERSION" ]]; then
-            if [[ "$CROCSON_CHANGED" == "true" ]]; then
-              COMMIT_MESSAGE="$COMMIT_MESSAGE; ctlr: Update to version $CTLR_VERSION"
-            else
-              COMMIT_MESSAGE="ctlr: Update packages to version $CTLR_VERSION"
-            fi
-          fi
-
-          if [[ "$CROCSON_CHANGED" == "false" ]]; then
-            git commit -m "$COMMIT_MESSAGE"
-            git push origin main
-            exit 0
-          fi
           
           echo "Commit message: $COMMIT_MESSAGE"
           echo "Tag message: $TAG_MESSAGE"
@@ -451,6 +337,228 @@ jobs:
           if [[ "${{ steps.check_versions.outputs.UPDATE_WINGET }}" == "true" ]]; then
             echo "   - Windows (Winget Manifest)"
           fi
+
+  update-drt-ctlr:
+    needs: update-all
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update drt and ctlr packages independently
+        id: recipes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_UPDATE: ${{ inputs.force_publish }}
+        run: |
+          ruby <<'RUBY'
+          require "digest"
+          require "json"
+          require "open3"
+          require "tempfile"
+
+          TAG = /\Av(\d+\.\d+\.\d+)-lw\z/
+          VERSION = /(version ")(\d+\.\d+\.\d+)(")/
+          FORCE = ENV["FORCE_UPDATE"] == "true"
+          @errors = false
+
+          def report(message)
+            puts message
+            File.open(ENV.fetch("GITHUB_STEP_SUMMARY"), "a") { |f| f.puts "- #{message}" }
+          end
+
+          def channel(label)
+            yield
+          rescue StandardError => e
+            @errors = true
+            report("#{label}: skipped (#{e.message})")
+          end
+
+          def api(path, paginate: false)
+            args = paginate ? %w[--paginate --slurp] : []
+            stdout, stderr, status = Open3.capture3("gh", "api", *args, path)
+            raise "GitHub API request failed: #{stderr.strip}" unless status.success?
+
+            JSON.parse(stdout)
+          end
+
+          def release_version(release)
+            return if release["draft"] || release["prerelease"]
+
+            TAG.match(release.fetch("tag_name"))&.[](1)
+          end
+
+          def numeric(version)
+            raise "Invalid version: #{version.inspect}" unless /\A\d+\.\d+\.\d+\z/.match?(version)
+
+            version.split(".").map(&:to_i)
+          end
+
+          def select_release(label, project, releases, current, assets = [])
+            current_version = numeric(current)
+            releases.each do |release|
+              version = release_version(release)
+              next unless version
+
+              comparison = numeric(version) <=> current_version
+              next unless comparison.positive? || (comparison.zero? && FORCE)
+
+              hashes = assets.map do |asset|
+                name = "#{project}-#{version}-#{asset}"
+                matches = release.fetch("assets").select { |entry| entry["name"] == name }
+                digest = matches.first&.fetch("digest", nil)
+                digest.delete_prefix("sha256:") if matches.size == 1 &&
+                  digest.is_a?(String) && /\Asha256:[a-f0-9]{64}\z/.match?(digest)
+              end
+              return [version, hashes] if hashes.none?(&:nil?)
+            end
+            report("#{label}: no eligible update (current #{current})")
+            nil
+          end
+
+          def match_one(text, pattern)
+            matches = text.to_enum(:scan, pattern).map { Regexp.last_match }
+            raise "Expected exactly one field matching #{pattern.inspect}" unless matches.size == 1
+
+            matches.first
+          end
+
+          def replace_value(text, pattern, value)
+            match = match_one(text, pattern)
+            text[match.begin(2)...match.end(2)] = value
+          end
+
+          def save(path, contents)
+            File.write(path, contents) unless File.read(path) == contents
+          end
+
+          os_assets = {
+            "macos" => %w[macos-arm64.tar.gz macos-amd64.tar.gz],
+            "linux" => %w[linux-amd64.tar.gz],
+          }
+          %w[drt ctlr].each do |project|
+            repo = "repos/abakum/#{project}"
+            releases = []
+            channel("#{project} releases") do
+              releases = api("#{repo}/releases?per_page=100", paginate: true).flatten(1)
+                .filter_map do |release|
+                  version = release_version(release)
+                  [numeric(version), release] if version
+                end
+                .sort_by(&:first).reverse.map(&:last)
+            end
+
+            os_assets.each do |os, assets|
+              label = "#{project} Homebrew #{os}"
+              channel(label) do
+                path = "Casks/#{project}.rb"
+                contents = File.read(path)
+                match = match_one(contents, /^  on_#{os} do\n(    version "[^"\n]+"\n.*?)^  end$/m)
+                block = match[1]
+                pattern = /^    #{VERSION}$/
+                selected = select_release(label, project, releases, match_one(block, pattern)[2], assets)
+                next unless selected
+
+                version, hashes = selected
+                replace_value(block, pattern, version)
+                assets.zip(hashes).each do |asset, hash|
+                  checksum = if os == "linux"
+                    /^(    sha256 ")([a-f0-9]{64})("(?: # linux-amd64)?)$/
+                  else
+                    arch = asset.include?("arm64") ? "arm" : "intel"
+                    /^    on_#{arch} do\n(      sha256 ")([a-f0-9]{64})("(?: # macos-\w+)?\n    end)$/
+                  end
+                  replace_value(block, checksum, hash)
+                end
+                contents[match.begin(1)...match.end(1)] = block
+                save(path, contents)
+                report("#{label}: verified #{version}")
+              end
+            end
+
+            channel("#{project} Scoop") do
+              path = "bucket/#{project}.json"
+              manifest = JSON.parse(File.read(path))
+              architectures = { "64bit" => "windows-amd64.zip" }
+              architectures["32bit"] = "windows-386.zip" if project == "ctlr"
+              selected = select_release("#{project} Scoop", project, releases, manifest.fetch("version"), architectures.values)
+              next unless selected
+
+              version, hashes = selected
+              manifest["version"] = version
+              architectures.to_a.zip(hashes).each do |(arch, suffix), hash|
+                url = manifest.fetch("autoupdate").fetch("architecture").fetch(arch).fetch("url").gsub("$version", version)
+                expected = "https://github.com/abakum/#{project}/releases/download/v#{version}-lw/#{project}-#{version}-#{suffix}"
+                raise "Unexpected Scoop URL for #{arch}" unless url == expected
+
+                entry = manifest.fetch("architecture").fetch(arch)
+                entry["url"] = url
+                entry["hash"] = hash
+              end
+              save(path, JSON.pretty_generate(manifest) + "\n")
+              report("#{project} Scoop: verified #{version}")
+            end
+
+            next unless project == "ctlr"
+
+            channel("go-ctlr") do
+              path = "Formula/go-ctlr.rb"
+              contents = File.read(path)
+              pattern = /^  #{VERSION}$/
+              selected = select_release("go-ctlr", project, releases, match_one(contents, pattern)[2])
+              next unless selected
+
+              version = selected.first
+              url = "https://github.com/abakum/ctlr/archive/refs/tags/v#{version}-lw.tar.gz"
+              hash = Tempfile.create do |archive|
+                ok = system("curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3",
+                            "--max-time", "120", "--output", archive.path, url)
+                raise "Source archive unavailable for #{version}" unless ok && File.size?(archive.path)
+
+                Digest::SHA256.file(archive.path).hexdigest
+              end
+              replace_value(contents, pattern, version)
+              replace_value(contents, /^(  url ")(https:\/\/github\.com\/abakum\/ctlr\/archive\/refs\/tags\/v[\d.]+-lw\.tar\.gz)(")$/, url)
+              replace_value(contents, /^(  sha256 ")([a-f0-9]{64})(")$/, hash)
+              save(path, contents)
+              report("go-ctlr: verified #{version}")
+            end
+
+            channel("app-ctlr") do
+              path = "Casks/app-ctlr.rb"
+              contents = File.read(path)
+              pattern = /^  #{VERSION}$/
+              latest = api("#{repo}/releases/latest")
+              selected = select_release("app-ctlr", project, [latest], match_one(contents, pattern)[2],
+                                        %w[macos-arm64-app.tar.gz macos-amd64-app.tar.gz])
+              next unless selected
+
+              version, (arm, intel) = selected
+              replace_value(contents, pattern, version)
+              replace_value(contents, /^(  sha256 arm: +")([a-f0-9]{64})(",)$/, arm)
+              replace_value(contents, /^(         intel: +")([a-f0-9]{64})(")$/, intel)
+              save(path, contents)
+              report("app-ctlr: verified #{version}")
+            end
+          end
+
+          File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |f| f.puts "errors=#{@errors}" }
+          RUBY
+      - name: Commit changed drt and ctlr recipes
+        shell: bash
+        run: |
+          git add -- Casks/drt.rb Casks/ctlr.rb Casks/app-ctlr.rb Formula/go-ctlr.rb bucket/drt.json bucket/ctlr.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config --local user.name 'github-actions[bot]'
+          git config --local user.email 'github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update drt and ctlr packages'
+          git push origin HEAD:main
+      - name: Report channel errors
+        if: steps.recipes.outputs.errors == 'true'
+        run: exit 1
 
   publish:
     needs: update-all

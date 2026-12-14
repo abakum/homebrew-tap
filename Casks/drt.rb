@@ -2,9 +2,8 @@ cask "drt" do
   arch arm: "arm64", intel: "amd64"
   os macos: "macos", linux: "linux"
 
-  version "0.1.5"
-
   on_macos do
+    version "0.1.5"
     on_arm do
       sha256 "52f6da3bf43f496bedbd02d741e0f48fb85341f0f5c6ab8848f01256d63c464e"
     end
@@ -20,6 +19,7 @@ cask "drt" do
     end
   end
   on_linux do
+    version "0.1.5"
     sha256 "5c6b21b8a0ee0e8102956fc1930a75c337c13295a2abbbd2d7da28b9695839d3"
     depends_on arch: :x86_64
   end
