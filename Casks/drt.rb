@@ -3,12 +3,12 @@ cask "drt" do
   os macos: "macos", linux: "linux"
 
   on_macos do
-    version "0.1.5"
+    version "0.1.6"
     on_arm do
-      sha256 "52f6da3bf43f496bedbd02d741e0f48fb85341f0f5c6ab8848f01256d63c464e"
+      sha256 "33d48d5abca12add18ebd87675c5febe914c79f6200355bfdc46384d525977a0"
     end
     on_intel do
-      sha256 "71c9ab60a2042e21981412f8bb6dfd6681181b64e77b6679aad130b99244d6e3"
+      sha256 "f232255607ad9cdbd7c881c05747d287a2537f2f9b39dab672ed3e27a07f032c"
     end
 
     postflight_steps do
@@ -19,8 +19,8 @@ cask "drt" do
     end
   end
   on_linux do
-    version "0.1.5"
-    sha256 "5c6b21b8a0ee0e8102956fc1930a75c337c13295a2abbbd2d7da28b9695839d3"
+    version "0.1.6"
+    sha256 "e9ac57a98c0e8dd8e21b1ac8b2767f8018d0e0f744a5e545b7d7b73c7c253ce5"
     depends_on arch: :x86_64
   end
 

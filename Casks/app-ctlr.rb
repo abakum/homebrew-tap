@@ -1,9 +1,9 @@
 cask "app-ctlr" do
   arch arm: "arm64", intel: "amd64"
 
-  version "0.7.23"
-  sha256 arm:   "bc0d698b4fad829003411e4f10dc2ce7289164aaa74b6877b4175e0628f6bde5",
-         intel: "93e1a5b3191df0e878e07a927dc66fef22cdce7be2118e241809f11b3c2bedcb"
+  version "0.7.24"
+  sha256 arm:   "02b9246a732c452895a8d3c6e26b165e21991b46e303b00f6319d5b3127a4ee1",
+         intel: "8e6368ee028c4c4f58967887b5d633c1f2bd6bbea091b1425712e4d4abc5a0a6"
 
   url "https://github.com/abakum/ctlr/releases/download/v#{version}-lw/ctlr-#{version}-macos-#{arch}-app.tar.gz"
   name "ctlr"

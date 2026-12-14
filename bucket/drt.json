@@ -1,12 +1,12 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Media tagger for DaVinci Resolve",
   "homepage": "https://github.com/abakum/drt",
   "license": "GPL-3.0-only",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/abakum/drt/releases/download/v0.1.5-lw/drt-0.1.5-windows-amd64.zip",
-      "hash": "2fe8e005652f7c22f3738fb4bda3afe5630f8903ba148b63ca30e5bf65afa5a2"
+      "url": "https://github.com/abakum/drt/releases/download/v0.1.6-lw/drt-0.1.6-windows-amd64.zip",
+      "hash": "6bbe60705ff5683f5d5a4b757a7f6ba954fbcba99c999897df0a002f4af5e32b"
     }
   },
   "bin": "drt.exe",
